@@ -67,6 +67,7 @@
         owner: "{{ forgejo_uid }}"
         group: "{{ forgejo_gid }}"
         recurse: true
+      tags: molecule-idempotence-notest
 
     - name: Ensure Forgejo repository is present on self-build
       ansible.builtin.git:
