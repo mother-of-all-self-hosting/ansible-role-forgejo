@@ -70,6 +70,7 @@
               {{ forgejo_container_network }}
           register: forgejo_network_deletion_result
           changed_when: forgejo_container_network in forgejo_network_deletion_result.stdout
+          failed_when: forgejo_network_deletion_result.rc != 0 and 'not found' not in forgejo_network_deletion_result.stderr
 
 - name: Check existence of Forgejo local data path
   ansible.builtin.stat:
