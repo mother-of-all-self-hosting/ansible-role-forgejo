@@ -60,7 +60,7 @@
           community.docker.docker_network:
             name: "{{ forgejo_container_network }}"
             state: absent
-          register: forgejo_network_deletion_result
+          register: forgejo_network_deletion_result_ansible_module
 
         - name: Ensure Forgejo container network does not exist via ansible.builtin.command
           when: devture_systemd_docker_base_container_network_creation_method == 'command'
@@ -68,9 +68,9 @@
             cmd: >-
               {{ devture_systemd_docker_base_host_command_docker }} network rm
               {{ forgejo_container_network }}
-          register: forgejo_network_deletion_result
-          changed_when: forgejo_container_network in forgejo_network_deletion_result.stdout
-          failed_when: forgejo_network_deletion_result.rc != 0 and 'not found' not in forgejo_network_deletion_result.stderr
+          register: forgejo_network_deletion_result_command
+          changed_when: forgejo_container_network in forgejo_network_deletion_result_command.stdout
+          failed_when: forgejo_network_deletion_result_command.rc != 0 and 'not found' not in forgejo_network_deletion_result_command.stderr
 
 - name: Check existence of Forgejo local data path
   ansible.builtin.stat:
