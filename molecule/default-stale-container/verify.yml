@@ -1,0 +1,126 @@
+# SPDX-FileCopyrightText: 2026 Slavi Pantaleev
+# SPDX-FileCopyrightText: 2026 Suguru Hirahara
+#
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
+---
+- name: Run the default scenario's Forgejo verification before making changes
+  ansible.builtin.import_playbook: ../default/verify.yml
+
+# A container's configuration (environment variables, labels, etc.) is frozen at creation time.
+#
+# This scenario emulates a run which changed Forgejo's configuration,
+# but did not get to restart the service (e.g. because it failed midway).
+#
+# It then verifies that:
+# - subsequent runs still consider a restart necessary, even though the configuration files no longer change
+# - running in check mode works and does not restart anything
+# - once the service manager restarts the service, the container is no longer considered stale
+- name: Verify Forgejo recovers from a stale container
+  hosts: all
+  become: true
+  gather_facts: true
+
+  tasks:
+    - name: Retrieve the original Forgejo container ID
+      ansible.builtin.command:
+        cmd: docker inspect --type=container --format={{ '{{' }}.Id{{ '}}' }} forgejo
+      register: forgejo_original_container_id
+      changed_when: false
+
+    - name: Change the Forgejo configuration
+      ansible.builtin.set_fact:
+        forgejo_environment_variables_tz: Europe/Sofia
+
+    - name: Apply the changed configuration without restarting Forgejo
+      ansible.builtin.include_role:
+        name: "{{ role_name }}"
+        public: true
+      loop:
+        - com.devture.ansible.role.playbook_help
+        - com.devture.ansible.role.systemd_docker_base
+      loop_control:
+        loop_var: role_name
+
+    - name: Install Forgejo with the changed configuration
+      ansible.builtin.include_role:
+        name: "{{ lookup('env', 'MOLECULE_PROJECT_DIRECTORY') | basename }}"
+        tasks_from: install
+        public: true
+
+    - name: Assert that a Forgejo restart is considered necessary
+      ansible.builtin.assert:
+        that: forgejo_restart_necessary | bool
+        fail_msg: "A Forgejo restart is not considered necessary, even though its configuration changed"
+
+    - name: Install Forgejo again, without any configuration changes
+      ansible.builtin.include_role:
+        name: "{{ lookup('env', 'MOLECULE_PROJECT_DIRECTORY') | basename }}"
+        tasks_from: install
+        public: true
+
+    - name: Assert that a Forgejo restart is still considered necessary
+      ansible.builtin.assert:
+        that:
+          - forgejo_restart_necessary | bool
+          - forgejo_container_stale | bool
+        fail_msg: >-
+          A Forgejo restart is no longer considered necessary,
+          even though the running container was created from an older configuration
+
+    - name: Install Forgejo again, in check mode
+      ansible.builtin.include_role:
+        name: "{{ lookup('env', 'MOLECULE_PROJECT_DIRECTORY') | basename }}"
+        tasks_from: install
+        public: true
+        apply:
+          check_mode: true
+
+    - name: Assert that a Forgejo restart is still considered necessary in check mode
+      ansible.builtin.assert:
+        that:
+          - forgejo_restart_necessary | bool
+          - forgejo_container_stale | bool
+        fail_msg: "A Forgejo restart is not considered necessary in check mode, even though the running container is stale"
+
+    - name: Assert that the original Forgejo container is still running
+      ansible.builtin.command:
+        cmd: docker inspect --type=container --format={{ '{{' }}.Id{{ '}}' }} forgejo
+      register: forgejo_container_id
+      changed_when: false
+      failed_when: forgejo_container_id.stdout != forgejo_original_container_id.stdout
+
+    # Emulates the service manager, which restarts services that are considered to need a restart.
+    - name: Restart Forgejo, because a restart is considered necessary
+      ansible.builtin.systemd_service:
+        name: forgejo.service
+        state: restarted
+        daemon_reload: true
+      when: forgejo_restart_necessary | bool
+
+    - name: Retrieve the new Forgejo container ID
+      ansible.builtin.command:
+        cmd: docker inspect --type=container --format={{ '{{' }}.Id{{ '}}' }} forgejo
+      register: forgejo_new_container_id
+      changed_when: false
+
+    - name: Assert that Forgejo was restarted
+      ansible.builtin.assert:
+        that: forgejo_new_container_id.stdout != forgejo_original_container_id.stdout
+        fail_msg: "The Forgejo container was not recreated"
+
+    - name: Install Forgejo again, after the restart
+      ansible.builtin.include_role:
+        name: "{{ lookup('env', 'MOLECULE_PROJECT_DIRECTORY') | basename }}"
+        tasks_from: install
+        public: true
+
+    - name: Assert that a Forgejo restart is no longer considered necessary
+      ansible.builtin.assert:
+        that:
+          - not forgejo_container_stale | bool
+          - not forgejo_restart_necessary | bool
+        fail_msg: "A Forgejo restart is considered necessary, even though the running container is up to date"
+
+- name: Run the default scenario's Forgejo verification after the restart
+  ansible.builtin.import_playbook: ../default/verify.yml
