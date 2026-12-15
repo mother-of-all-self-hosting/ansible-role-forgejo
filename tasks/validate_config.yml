@@ -52,6 +52,12 @@
     - forgejo_gid
     - forgejo_database_type
 
+- name: Fail if Forgejo architecture is not supported
+  ansible.builtin.fail:
+    msg: >-
+      Your configuration specifies a CPU architecture (`{{ forgejo_architecture }}`) which is not currently supported.
+  when: "forgejo_architecture not in ['amd64', 'arm32', 'arm64']"
+
 - name: Fail if Forgejo cache adapter type is invalid
   ansible.builtin.fail:
     msg: >-
