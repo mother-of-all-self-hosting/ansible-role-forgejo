@@ -40,6 +40,8 @@
     - { "old": "forgejo_systemd_required_systemd_services_list_auto", "new": "forgejo_systemd_required_services_list_auto" }
     - { "old": "forgejo_systemd_required_systemd_services_list_custom", "new": "forgejo_systemd_required_services_list_custom" }
     - { "old": "forgejo_http_header_content_permission_policy", "new": "forgejo_http_header_permissions_policy" }
+    - { "old": "forgejo_container_labels_traefik_compression_middleware_enabled", "new": "forgejo_container_labels_traefik_middleware_compression_enabled" }
+    - { "old": "forgejo_container_labels_traefik_compression_middleware_name", "new": "forgejo_container_labels_traefik_middleware_compression_name" }
     - { "old": "forgejo_container_image_force_pull", "new": "<removed> (the new community.docker.docker_image_pull module handles this natively)" }
     - { "old": "forgejo_http_header_xss_protection", "new": "<removed> (deprecated; use forgejo_http_header_content_security_policy instead)" }
     - { "old": "forgejo_floc_optout_enabled", "new": "<removed> (FLoC opt-out setting is obsolete)" }
@@ -216,7 +218,7 @@
       with_items:
         - { "name": "forgejo_container_labels_traefik_hostname", when: true }
         - { "name": "forgejo_container_labels_traefik_path_prefix", when: true }
-        - { "name": "forgejo_container_labels_traefik_compression_middleware_name", when: "{{ forgejo_container_labels_traefik_compression_middleware_enabled }}" }
+        - { "name": "forgejo_container_labels_traefik_middleware_compression_name", when: "{{ forgejo_container_labels_traefik_middleware_compression_enabled }}" }
 
     # We ensure it doesn't end with a slash, because we handle both (slash and no-slash).
     # Knowing that `forgejo_container_labels_traefik_path_prefix` does not end with a slash
